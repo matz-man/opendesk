@@ -563,6 +563,9 @@ function ActionRow({
     case "run_procedure":
       control = <ProcedureControl value={a.value} onChange={set} invalid={invalid} />;
       break;
+    case "send_webhook":
+      control = <WebhookControl value={a.value} onChange={set} invalid={invalid} />;
+      break;
     case "ai_triage": {
       const n = cost("triage");
       control = (
@@ -627,6 +630,39 @@ function ProcedureControl({ value, onChange, invalid }: { value: string; onChang
       </span>
     </div>
   );
+}
+
+/** send_webhook: one of the workspace's webhooks, which gets this ticket whatever events it subscribes to. */
+function WebhookControl({ value, onChange, invalid }: { value: string; onChange: (v: string) => void; invalid?: boolean }) {
+  const { t } = useTranslation("settingsInbox");
+  const { data } = useQuery(q.webhooks());
+  const items = (data ?? []).map((h) => ({
+    value: h.id,
+    label: h.description.trim() || webhookAddress(h.url),
+    hint: !h.enabled ? t("edit.webhookOff") : !h.verified ? t("edit.webhookUnverified") : undefined,
+    keywords: [h.url],
+  }));
+  return (
+    <div className="flex flex-col gap-1">
+      <SinglePick items={items} value={value} onChange={onChange} placeholder={t("edit.chooseWebhook")} invalid={invalid} width={320} className="w-full" />
+      <span className="text-[11.5px] text-fg-4">
+        {t("edit.sendWebhookHint")}{" "}
+        <Link to="/settings/webhooks" className="text-fg-3 underline decoration-line-strong underline-offset-2 hover:text-fg">
+          {items.length ? t("edit.manageWebhooks") : t("edit.newWebhook")}
+        </Link>
+      </span>
+    </div>
+  );
+}
+
+/** A webhook's address without its query, which may hold a token. */
+function webhookAddress(url: string): string {
+  try {
+    const u = new URL(url);
+    return u.host + (u.pathname === "/" ? "" : u.pathname);
+  } catch {
+    return url;
+  }
 }
 
 function MergeControl({ a, onChange }: { a: Action; onChange: (a: Action) => void }) {
