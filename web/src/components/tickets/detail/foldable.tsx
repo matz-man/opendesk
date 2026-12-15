@@ -6,7 +6,9 @@ import { cn } from "@/lib/cn";
 
 /** Plain text of a draft's HTML, on one line. */
 export function foldedText(html: string): string {
-  return (new DOMParser().parseFromString(html, "text/html").body.textContent ?? "").replace(/\s+/g, " ").trim();
+  // A space after each block and line break, so paragraphs do not run together.
+  const spaced = html.replace(/<br\s*\/?>|<\/(?:p|div|li|h[1-6]|blockquote|pre)>/gi, "$& ");
+  return (new DOMParser().parseFromString(spaced, "text/html").body.textContent ?? "").replace(/\s+/g, " ").trim();
 }
 
 /**

@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/i18n";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { FoldedLine, FoldToggle, useFoldable } from "./foldable";
+import { FoldedLine, FoldToggle, foldedText, useFoldable } from "./foldable";
 
 const focus = vi.fn();
 let api: ReturnType<typeof useFoldable>;
@@ -112,5 +112,13 @@ describe("useFoldable", () => {
     expect(api.collapsed).toBe(true);
     click(id("mode"));
     expect(api.collapsed).toBe(false);
+  });
+});
+
+describe("foldedText", () => {
+  it("keeps paragraphs and line breaks apart on one line", () => {
+    expect(foldedText("<p>Hi Freya,</p><p>Thanks for writing.<br>Best,</p><ul><li>One</li><li>Two</li></ul>")).toBe(
+      "Hi Freya, Thanks for writing. Best, One Two",
+    );
   });
 });
