@@ -42,7 +42,7 @@ import { usePageCrumb } from "@/app/useBreadcrumbs";
 import { useMarkTicketNotificationsRead } from "@/app/notificationRead";
 import { useTicketViewers } from "../presence";
 import { useDeleteTicket, useUpdateTicket } from "../useTicketActions";
-import { showInTimeline, Timeline } from "./Timeline";
+import { showInTimeline, Timeline, usePointedTimelineId } from "./Timeline";
 import { Composer, type ComposerHandle } from "./Composer";
 import { TicketProperties, TicketPropertiesBar, type PropPicker } from "./TicketProperties";
 import { useTicketPropertiesPlace } from "@/lib/ticketPropertiesPlace";
@@ -141,12 +141,24 @@ export default function TicketDetail({
   const prefs = useSidebarPrefs();
   const savePrefs = useSaveSidebarPrefs();
   const toggleReading = () => {
+    // Showing all of it only for a jump: back to the picked message alone, as the member chose.
+    if (reading.solo && !solo) return setWholeFor(null);
     const to = prefs.reading_view === "message" ? "conversation" : "message";
     savePrefs.mutate({ ...prefs, reading_view: to });
     // The whole conversation opens where the picked message is, not at its end.
     if (to === "conversation" && picked) showInTimeline(picked);
   };
-  const { picked: pickedMessage, solo } = readingOf(messages.data, picked, prefs.reading_view);
+  const reading = readingOf(messages.data, picked, prefs.reading_view);
+  const pickedMessage = reading.picked;
+  // A jump to another message of the ticket (a side conversation's, from the details column) shows
+  // the whole conversation for this pick, without changing the member's choice.
+  const pointedId = usePointedTimelineId();
+  const [wholeFor, setWholeFor] = useState<string | null>(null);
+  useEffect(() => setWholeFor(null), [picked]);
+  useEffect(() => {
+    if (reading.solo && pointedId && pointedId !== reading.solo.id && messages.data?.some((m) => m.id === pointedId)) setWholeFor(reading.solo.id);
+  }, [pointedId, reading.solo, messages.data]);
+  const solo = reading.solo && wholeFor !== reading.solo.id ? reading.solo : undefined;
   const role = useRole();
   const canEdit = atLeast(role, "agent");
   const qc = useQueryClient();
@@ -541,10 +553,9 @@ export default function TicketDetail({
             </button>
           )}
           <Timeline
-            key={solo ? `solo:${solo.id}` : "all"}
             ticketId={realId}
-            messages={solo ? [solo] : messages.data}
-            activities={solo ? [] : visibleActivities(activities.data, historyShown)}
+            messages={messages.data}
+            activities={visibleActivities(activities.data, historyShown)}
             loading={!messages.data}
             onRetry={(m) => composer.current?.retry(m)}
             onToReply={canEdit ? (m) => composer.current?.fromNote(m) : undefined}
@@ -553,9 +564,10 @@ export default function TicketDetail({
             onRetract={canEdit && t?.channel === "chat" ? retract : undefined}
             contactName={t?.contact?.name}
             receivedAt={t && t.channel !== "email" ? null : t?.received_at}
-            threads={solo ? [] : threads.data}
+            threads={threads.data}
             threadActions={threadActions}
             visitorReadAt={t?.channel === "chat" ? (t.visitor_read_at ?? null) : undefined}
+            only={solo?.id}
           />
           {t && <AIWorkingLine ticket={t} className={canEdit ? undefined : "pb-3"} />}
           {t && canEdit && <Composer ref={composer} ticket={t} onSent={onSent && ((status, heldMs) => !refused(status) && onSent(t, status, heldMs))} />}

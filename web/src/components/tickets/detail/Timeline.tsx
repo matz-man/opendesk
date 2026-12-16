@@ -44,6 +44,9 @@ export function showInTimeline(messageId: string) {
   setTimeout(() => usePointedAt.getState().at === at && usePointedAt.setState({ id: null }), 8000);
 }
 
+/** The message something asked the timeline to show, while that ask stands. */
+export const usePointedTimelineId = () => usePointedAt((s) => s.id);
+
 /** A user in activity data: a UserRef, or a user id (resolved through the members list). */
 function ref(v: unknown, members: Member[] | undefined): UserRef | null {
   if (v && typeof v === "object" && "name" in (v as object)) return v as UserRef;
@@ -499,6 +502,7 @@ export function Timeline({
   threads,
   threadActions,
   visitorReadAt,
+  only,
 }: {
   ticketId: string;
   messages: Message[] | undefined;
@@ -521,6 +525,11 @@ export function Timeline({
   threadActions?: ThreadActions;
   /** A chat's: when its visitor last read it in the widget (null: not yet); undefined for other channels. */
   visitorReadAt?: string | null;
+  /**
+   * A message shown alone (the member's reading view): the rest of the ticket is in the list beside
+   * it. The timeline still knows every message, so threads, sends and live replies read the whole.
+   */
+  only?: string | null;
 }) {
   const { t } = useTranslation("indicators");
   // Messages to the customer's side and the team's (Settings → Profile → Appearance); activity stays full width.
@@ -550,8 +559,9 @@ export function Timeline({
       ...(messages ?? []).map((m) => ({ kind: "message" as const, at: m.created_at, m })),
       ...(activities ?? []).map((a) => ({ kind: "activity" as const, at: a.created_at, a })),
     ];
+    if (only) return out.filter((it) => it.kind === "message" && it.m.id === only);
     return out.sort((x, y) => Date.parse(x.at) - Date.parse(y.at));
-  }, [messages, activities]);
+  }, [messages, activities, only]);
 
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -680,7 +690,7 @@ export function Timeline({
             );
           })
         )}
-        {!loading && <LiveAgentReply ticketId={ticketId} messages={messages} className={sideClass("team", conversation)} />}
+        {!loading && !only && <LiveAgentReply ticketId={ticketId} messages={messages} className={sideClass("team", conversation)} />}
         <TypingIndicator ticketId={ticketId} contactName={contactName} />
       </div>
     </div>
