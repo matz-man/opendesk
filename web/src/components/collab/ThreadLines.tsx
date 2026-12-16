@@ -12,6 +12,7 @@ import { cn } from "@/lib/cn";
 import { fullDate, relShort } from "@/lib/format";
 import { q } from "@/lib/queries";
 import { tone } from "@/lib/tones";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { rowMotion } from "@/components/tickets/motion";
 import { useHeldSends } from "./outbox";
@@ -26,6 +27,9 @@ export type MailLine = {
   at: string;
   files: boolean;
 };
+
+/** A line's element id, for the list's aria-activedescendant. */
+export const lineDomId = (threadId: string, key: string) => `mail-line-${threadId}-${key}`;
 
 /** A conversation's row expands once it holds more than one message (drafts count, as in its count). */
 export const threadExpandable = (t: MailThread) => t.message_count > 1;
@@ -85,7 +89,14 @@ const Lines = forwardRef<HTMLDivElement, Props>(function ThreadLines({ thread: t
 
   return (
     <motion.div ref={ref} role="group" aria-label={tr("conversation.label", { subject })} {...rowMotion(reduced)} className="relative z-[1] shrink-0 overflow-hidden">
-      {detail.isPending ? (
+      {detail.isError && !detail.data ? (
+        <div className={cn("flex items-center gap-2 py-2 pr-3 text-[12.5px] text-fg-3", compact ? "mx-2 pl-[78px]" : "pl-[94px]")}>
+          <span className="min-w-0 flex-1 truncate">{tr("conversation.error")}</span>
+          <Button size="xs" variant="secondary" onClick={() => void detail.refetch()}>
+            {tr("list.error.retry")}
+          </Button>
+        </div>
+      ) : detail.isPending ? (
         <div className={cn("flex flex-col gap-2 py-2.5 pr-3", compact ? "mx-2 pl-[78px]" : "pl-[94px]")}>
           <Skeleton className="h-2.5 w-1/3" />
           <Skeleton className="h-2.5 w-2/3 opacity-60" />
@@ -106,6 +117,7 @@ const Lines = forwardRef<HTMLDivElement, Props>(function ThreadLines({ thread: t
             <div
               key={e.key}
               role="option"
+              id={lineDomId(t.id, e.key)}
               aria-selected={active}
               data-line-key={`${t.id}:${e.key}`}
               data-focused={focused || undefined}

@@ -428,6 +428,8 @@ export const ThreadView = forwardRef<ThreadViewHandle, ThreadViewProps>(function
     return () => clearTimeout(id);
   }, [flash]);
 
+  // Opened from the Drafts box, the newest draft opens in the composer once (below), unless a message was asked for.
+  const draftOpened = useRef(false);
   // A message asked for from the list opens (older ones unfold) and scrolls to the top of the view.
   const pointed = usePointedMessage();
   useEffect(() => {
@@ -437,6 +439,10 @@ export const ThreadView = forwardRef<ThreadViewHandle, ThreadViewProps>(function
     // Another conversation is still on screen: wait for this one.
     if (!m) return;
     usePointedMessage.setState({ id: null });
+    // The message asked for wins over the newest draft opening by itself (opened from Drafts).
+    draftOpened.current = true;
+    // A draft continues in the composer, which brings itself into view.
+    if (m.draft && detail.can_act) return editDraft(m);
     if (!m.draft) {
       if (messages[messages.length - 1]?.id === m.id) setFoldedLast(null);
       else {
@@ -447,10 +453,10 @@ export const ThreadView = forwardRef<ThreadViewHandle, ThreadViewProps>(function
     requestAnimationFrame(() =>
       requestAnimationFrame(() => scroller.current?.querySelector<HTMLElement>(`[data-message-id="${m.id}"]`)?.scrollIntoView({ block: "start", behavior })),
     );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pointed, detail, messages, behavior]);
 
   // Opened from the Drafts box: its newest draft continues in the composer.
-  const draftOpened = useRef(false);
   useEffect(() => {
     if (!detail || !openDraft || draftOpened.current || !detail.can_act) return;
     draftOpened.current = true;

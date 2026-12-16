@@ -73,6 +73,9 @@ type TriggerProps = Pick<HTMLAttributes<HTMLDivElement>, "onContextMenu" | "onPo
 
 export type AIDraftAction = "send" | "edit" | "discard";
 
+/** The row's element id, for the list's aria-activedescendant. */
+export const rowDomId = (threadId: string) => `mail-row-${threadId}`;
+
 /** A waiting AI draft under its conversation: who wrote it, to whom, its first lines, and Send, Edit, Discard (GH#430). */
 function AIDraftStrip({ t, busy, onDraft }: { t: MailThread; busy?: boolean; onDraft: (t: MailThread, a: AIDraftAction) => void }) {
   const { t: tr } = useTranslation("collab");
@@ -366,6 +369,7 @@ const Row = forwardRef<HTMLDivElement, ThreadRowProps & TriggerProps>(function T
       ref={ref}
       role="option"
       aria-selected={active}
+      id={rowDomId(t.id)}
       data-thread-id={t.id}
       data-focused={focused || undefined}
       tabIndex={-1}

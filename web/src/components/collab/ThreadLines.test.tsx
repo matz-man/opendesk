@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/i18n";
+import { api } from "@/lib/api/endpoints";
 import type { MailMessage, MailThread, MailThreadDetail } from "@/lib/api/types";
 import { stepFocus } from "@/lib/listFocus";
 import { qk } from "@/lib/queries";
@@ -152,5 +153,27 @@ describe("ThreadLines", () => {
       await new Promise((r) => setTimeout(r, 0));
     });
     expect(onLost).toHaveBeenCalledWith(expect.objectContaining({ id: "t1" }));
+  });
+
+  it("says when the messages could not load, and tries again on request", async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const fetcher = vi.spyOn(api.collab.threads, "get").mockRejectedValueOnce(new Error("down")).mockResolvedValue({ messages: [msg()] } as MailThreadDetail);
+    host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={qc}>
+          <ThreadLines thread={thread()} compact activeKey={null} focusedKey={null} onOpen={vi.fn()} />
+        </QueryClientProvider>,
+      );
+    });
+    await vi.waitFor(() => expect(host!.textContent).toContain("Couldn't load the messages."), { timeout: 1000 });
+    await act(async () => {
+      [...host!.querySelectorAll("button")].find((b) => b.textContent === "Try again")!.click();
+    });
+    await vi.waitFor(() => expect(host!.querySelectorAll('[role="option"]').length).toBe(1), { timeout: 1000 });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    fetcher.mockRestore();
   });
 });

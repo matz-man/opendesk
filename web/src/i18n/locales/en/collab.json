@@ -1256,6 +1256,7 @@
     "received": "Received",
     "sent": "Sent",
     "draft": "Draft",
-    "noText": "No text"
+    "noText": "No text",
+    "error": "Couldn't load the messages."
   }
 }

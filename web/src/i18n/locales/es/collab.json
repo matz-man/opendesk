@@ -1210,6 +1210,7 @@
     "received": "Recibido",
     "sent": "Enviado",
     "draft": "Borrador",
-    "noText": "Sin texto"
+    "noText": "Sin texto",
+    "error": "No se pudieron cargar los mensajes."
   }
 }

@@ -1129,6 +1129,7 @@
     "received": "已收到",
     "sent": "已发送",
     "draft": "草稿",
-    "noText": "无文本"
+    "noText": "无文本",
+    "error": "无法加载邮件。"
   }
 }

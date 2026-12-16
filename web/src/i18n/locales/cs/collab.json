@@ -1243,6 +1243,7 @@
     "received": "Přijato",
     "sent": "Odesláno",
     "draft": "Koncept",
-    "noText": "Bez textu"
+    "noText": "Bez textu",
+    "error": "Zprávy se nepodařilo načíst."
   }
 }

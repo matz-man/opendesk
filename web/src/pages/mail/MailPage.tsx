@@ -77,12 +77,12 @@ import { AssignPicker, LabelsPicker, MovePicker, type MoveTarget } from "@/compo
 import { ListShareDialog, SnoozeItems } from "@/components/collab/ThreadMenu";
 import { SelectAllBar, SelectAllCheckbox } from "@/components/collab/SelectAllBar";
 import { SnoozeUnavailable } from "@/components/collab/SnoozeUnavailable";
-import { ThreadRow, type AIDraftAction } from "@/components/collab/ThreadRow";
+import { rowDomId, ThreadRow, type AIDraftAction } from "@/components/collab/ThreadRow";
 import { SnoozeMenu } from "@/components/tickets/detail/SnoozeMenu";
 import { useConfirm } from "@/components/ui/confirm";
 import { ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuSub } from "@/components/ui/context-menu";
 import { showInThread, ThreadView, type ThreadViewHandle } from "@/components/collab/ThreadView";
-import { ThreadLines, threadExpandable, threadLines, type MailLine } from "@/components/collab/ThreadLines";
+import { lineDomId, ThreadLines, threadExpandable, threadLines, type MailLine } from "@/components/collab/ThreadLines";
 import { stepFocus } from "@/lib/listFocus";
 
 const NO_LABELS: MailFolder[] = [];
@@ -120,17 +120,19 @@ function BulkButton({ label, shortcut, onClick, children }: { label: string; sho
   );
 }
 
-function usePhone() {
+function useMedia(query: string) {
   return useSyncExternalStore(
     (cb) => {
-      const m = window.matchMedia("(max-width: 767px)");
+      const m = window.matchMedia(query);
       m.addEventListener("change", cb);
       return () => m.removeEventListener("change", cb);
     },
-    () => window.matchMedia("(max-width: 767px)").matches,
+    () => window.matchMedia(query).matches,
     () => false,
   );
 }
+
+const usePhone = () => useMedia("(max-width: 767px)");
 
 export default function MailPage() {
   const { t } = useTranslation("collab");
@@ -245,8 +247,13 @@ export default function MailPage() {
     if (i >= 0) setFocusIdx(i);
   }, [openId, threads]);
 
+  // An open conversation hides the list below lg, or when the member put the list away:
+  // then the keyboard walks conversations only, not the lines of a list out of sight.
+  const lgUp = useMedia("(min-width: 1024px)");
+  const listShown = !openId || (prefs.mail_list !== "hidden" && lgUp);
   const focusedThread = threads[focusIdx];
-  const focusedLine = focusLine && focusLine.threadId === focusedThread?.id && expanded.has(focusLine.threadId) ? focusLine.key : null;
+  const focusedLine =
+    listShown && focusLine && focusedThread && focusLine.threadId === focusedThread.id && threadExpandable(focusedThread) && expanded.has(focusedThread.id) ? focusLine.key : null;
   useEffect(() => {
     if (!focusedThread) return;
     const sel = focusedLine ? `[data-line-key="${focusedThread.id}:${focusedLine}"]` : `[data-thread-id="${focusedThread.id}"]`;
@@ -353,7 +360,7 @@ export default function MailPage() {
 
   // The lines of an expanded conversation, as its ThreadLines shows them (from the same cache).
   const linesOf = (x: MailThread | undefined) =>
-    x && threadExpandable(x) && expanded.has(x.id)
+    listShown && x && threadExpandable(x) && expanded.has(x.id)
       ? threadLines(qc.getQueryData<MailThreadDetail>(qk.mailThread(x.id))?.messages, { skipDraftId: draftsInRows ? x.ai_draft?.draft_id : null, held: useHeldSends.getState() })
       : [];
   // j/k and the arrows walk the rows and, under an expanded conversation, its lines.
@@ -1348,7 +1355,13 @@ export default function MailPage() {
           </div>
         )}
 
-        <div ref={listRef} role="listbox" aria-label={t("list.label")} aria-multiselectable className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <div
+          ref={listRef}
+          role="listbox"
+          aria-label={t("list.label")}
+          aria-multiselectable
+          aria-activedescendant={focusedThread ? (focusedLine ? lineDomId(focusedThread.id, focusedLine) : rowDomId(focusedThread.id)) : undefined}
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           {noAccounts ? (
             <EmptyState
               art="inbox"

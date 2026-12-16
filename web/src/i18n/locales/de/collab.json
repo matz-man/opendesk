@@ -1152,6 +1152,7 @@
     "received": "Erhalten",
     "sent": "Gesendet",
     "draft": "Entwurf",
-    "noText": "Kein Text"
+    "noText": "Kein Text",
+    "error": "Die Nachrichten konnten nicht geladen werden."
   }
 }

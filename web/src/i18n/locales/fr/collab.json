@@ -1086,6 +1086,7 @@
     "received": "Reçu",
     "sent": "Envoyé",
     "draft": "Brouillon",
-    "noText": "Aucun texte"
+    "noText": "Aucun texte",
+    "error": "Impossible de charger les messages."
   }
 }
