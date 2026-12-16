@@ -26,6 +26,7 @@ import {
   MessageSquare,
   MessageSquarePlus,
   MessageSquareText,
+  MessagesSquare,
   MoreHorizontal,
   PanelLeft,
   PanelRight,
@@ -49,7 +50,7 @@ import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, 
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { api } from "@/lib/api/endpoints";
-import type { AIDraftRef, MailFolder, MailMessage, MailThreadAction, MailThreadDetail } from "@/lib/api/types";
+import type { AIDraftRef, MailFolder, MailMessage, MailThreadAction, MailThreadDetail, ReadingView } from "@/lib/api/types";
 import { isApiError } from "@/lib/api/client";
 import { patchThreads } from "@/lib/collab/cache";
 import { compose } from "@/lib/collab/compose";
@@ -115,6 +116,14 @@ export type ThreadViewProps = {
   onOpenThread?: (id: string) => void;
   /** Lists every conversation with someone (from the people panel). */
   onShowPerson?: (email: string) => void;
+  /**
+   * The message picked among the conversation's lines in the list, while the list shows them.
+   * With `reading` "message" the conversation shows that message alone (Outlook's way); the
+   * header button and the line above it switch to the whole conversation (`onToggleReading`).
+   */
+  picked?: string | null;
+  reading?: ReadingView;
+  onToggleReading?: () => void;
 };
 
 const PANEL_KEY = "od-mail-people";
@@ -205,7 +214,7 @@ export function showInThread(messageId: string) {
   setTimeout(() => usePointedMessage.getState().at === at && usePointedMessage.setState({ id: null }), POINT_WAIT);
 }
 
-export const ThreadView = forwardRef<ThreadViewHandle, ThreadViewProps>(function ThreadView({ threadId, onClose, listOpen, onToggleList, onPrev, onNext, position, onAction, markReadOnOpen, intent, openDraft, onOpenThread, onShowPerson }, ref) {
+export const ThreadView = forwardRef<ThreadViewHandle, ThreadViewProps>(function ThreadView({ threadId, onClose, listOpen, onToggleList, onPrev, onNext, position, onAction, markReadOnOpen, intent, openDraft, onOpenThread, onShowPerson, picked, reading, onToggleReading }, ref) {
   const { t } = useTranslation("collab");
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -314,6 +323,8 @@ export const ThreadView = forwardRef<ThreadViewHandle, ThreadViewProps>(function
     () => all.filter((m) => m.draft && m.id !== composerDraftId && m.id !== editing?.id && !heldSends[m.draft_id ?? m.id] && !heldSends[m.id]),
     [all, composerDraftId, editing, heldSends],
   );
+  // A sent or received message picked in the list, shown alone; a draft opens in the composer instead.
+  const solo = picked && reading === "message" ? messages.find((m) => m.id === picked) : undefined;
   const target = replyTarget(all);
   // Every address of the account (its own and its aliases): never a reply-all recipient.
   const ownEmail = useMemo(() => (detail ? ownEmails(detail.account) : []), [detail]);
@@ -641,6 +652,11 @@ export const ThreadView = forwardRef<ThreadViewHandle, ThreadViewProps>(function
             </HeaderButton>
           </span>
         )}
+        {onToggleReading && picked && messages.some((m) => m.id === picked) && messages.length > 1 && (
+          <HeaderButton label={t("thread.wholeConversation")} pressed={!solo} onClick={onToggleReading}>
+            <MessagesSquare />
+          </HeaderButton>
+        )}
         <span aria-hidden className="mx-1.5 h-4 w-px bg-line" />
         {canAct && (
           <>
@@ -892,7 +908,21 @@ export const ThreadView = forwardRef<ThreadViewHandle, ThreadViewProps>(function
             </div>
           </div>
 
-          {messages.map((m, i) => {
+          {solo ? (
+            // The rest of the conversation is in the list beside it; the line above switches back to all of it.
+            <>
+              <button
+                key="others"
+                type="button"
+                onClick={onToggleReading}
+                className="relative my-1 flex h-7 items-center justify-center text-[11.5px] text-fg-3 outline-none hover:text-fg focus-visible:text-fg"
+              >
+                <span aria-hidden className="absolute inset-x-0 top-1/2 h-px bg-line" />
+                <span className="relative rounded-full border border-line bg-surface px-2.5 py-0.5">{t("thread.others", { count: messages.length - 1 })}</span>
+              </button>
+              <MailMessageItem key={solo.id} m={solo} picture={pictures.get(normEmail(solo.from.email))} open onToggle={() => undefined} />
+            </>
+          ) : messages.map((m, i) => {
             if (fold && i > 0 && i < messages.length - 2 && !isOpen(m.id, i)) {
               // The first folded message stands for all of them.
               const firstFolded = messages.findIndex((x, j) => j > 0 && j < messages.length - 2 && !isOpen(x.id, j));
@@ -914,12 +944,12 @@ export const ThreadView = forwardRef<ThreadViewHandle, ThreadViewProps>(function
 
           {/* Its next follow-up, until someone writes (contracts/collab.md "Follow-ups"). It sits right
               under the sent messages it follows, above any drafts, so it never reads as part of a draft. */}
-          {detail.follow_up && <FollowUpNotice threadId={th.id} followUp={detail.follow_up} canAct={canAct} />}
+          {!solo && detail.follow_up && <FollowUpNotice threadId={th.id} followUp={detail.follow_up} canAct={canAct} />}
 
-          {drafts.map((m) => (canAct ? <DraftRow key={m.id} m={m} composing={!!composer || !!editing} onOpen={() => editDraft(m)} /> : <MailMessageItem key={m.id} m={m} open={false} onToggle={() => undefined} />))}
+          {!solo && drafts.map((m) => (canAct ? <DraftRow key={m.id} m={m} composing={!!composer || !!editing} onOpen={() => editDraft(m)} /> : <MailMessageItem key={m.id} m={m} open={false} onToggle={() => undefined} />))}
 
           {/* AI keys that looked at it in the queue and handed it back (contracts/collab.md "AI notes"). */}
-          {detail.ai_skips?.map((s) => {
+          {!solo && detail.ai_skips?.map((s) => {
             const line = s.reason ? t("comments.aiSkipped", { name: s.client, reason: s.reason }) : t("comments.aiSkippedNoReason", { name: s.client });
             // One line: a long reason is cut short and reads in full on hover.
             return (
@@ -933,7 +963,7 @@ export const ThreadView = forwardRef<ThreadViewHandle, ThreadViewProps>(function
               </p>
             );
           })}
-          {canAct && detail.unused_ai_drafts?.map((d) => <UnusedAIDraft key={d.id} draft={d} threadId={th.id} />)}
+          {!solo && canAct && detail.unused_ai_drafts?.map((d) => <UnusedAIDraft key={d.id} draft={d} threadId={th.id} />)}
           {discardedAI && <AIDraftFeedbackDialog draft={discardedAI} threadId={th.id} open={feedbackOpen} onOpenChange={setFeedbackOpen} defaultReason="should_not_answer" />}
 
           <AnimatePresence initial={false}>

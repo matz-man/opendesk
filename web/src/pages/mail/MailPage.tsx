@@ -317,6 +317,9 @@ export default function MailPage() {
   // The member's choice (SidebarPrefs.mail_list, also in Settings → Profile), so it follows them to every browser.
   const listOpen = prefs.mail_list !== "hidden";
   const toggleList = () => savePrefs.mutate({ ...prefs, mail_list: listOpen ? "hidden" : "beside" });
+  // A message picked among the open conversation's lines shows alone or in the whole conversation
+  // (SidebarPrefs.reading_view), but only while those lines are in sight beside it.
+  const toggleReading = () => savePrefs.mutate({ ...prefs, reading_view: prefs.reading_view === "message" ? "conversation" : "message" });
 
   const setQuery = (v: string) => {
     const next: MailSearch = { ...search, q: v.trim() || undefined };
@@ -1460,6 +1463,9 @@ export default function MailPage() {
             onClose={close}
             listOpen={listOpen}
             onToggleList={toggleList}
+            picked={openLine && openLine.threadId === openId && listShown && idx >= 0 && expanded.has(openId) ? openLine.key : null}
+            reading={prefs.reading_view}
+            onToggleReading={toggleReading}
             onPrev={idx > 0 ? () => open(threads[idx - 1]) : undefined}
             onNext={idx >= 0 && idx < threads.length - 1 ? () => open(threads[idx + 1]) : undefined}
             position={idx >= 0 ? { index: idx + 1, total: threads.length } : undefined}

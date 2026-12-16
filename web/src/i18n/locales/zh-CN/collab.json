@@ -261,6 +261,8 @@
     "back": "返回列表",
     "hideList": "隐藏列表",
     "showList": "显示列表",
+    "wholeConversation": "显示整个会话",
+    "others_other": "此会话中还有 {{count}} 条消息",
     "snoozedUntil": "已稍后处理至 {{when}}",
     "sharedWith": "已共享给 {{who}}",
     "assignedTo": "分配给 {{who}}",
