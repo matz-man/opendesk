@@ -1121,5 +1121,14 @@
   },
   "section": {
     "hide": "隐藏分区"
+  },
+  "conversation": {
+    "label": "{{subject}} 中的邮件",
+    "show": "显示 {{subject}} 中的邮件",
+    "hide": "隐藏 {{subject}} 中的邮件",
+    "received": "已收到",
+    "sent": "已发送",
+    "draft": "草稿",
+    "noText": "无文本"
   }
 }

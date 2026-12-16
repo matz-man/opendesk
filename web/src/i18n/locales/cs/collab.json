@@ -1235,5 +1235,14 @@
   },
   "section": {
     "hide": "Skrýt sekci"
+  },
+  "conversation": {
+    "label": "Zprávy v konverzaci {{subject}}",
+    "show": "Zobrazit zprávy v konverzaci {{subject}}",
+    "hide": "Skrýt zprávy v konverzaci {{subject}}",
+    "received": "Přijato",
+    "sent": "Odesláno",
+    "draft": "Koncept",
+    "noText": "Bez textu"
   }
 }

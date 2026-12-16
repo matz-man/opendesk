@@ -1202,5 +1202,14 @@
   },
   "section": {
     "hide": "Ocultar sección"
+  },
+  "conversation": {
+    "label": "Mensajes en {{subject}}",
+    "show": "Mostrar los mensajes en {{subject}}",
+    "hide": "Ocultar los mensajes en {{subject}}",
+    "received": "Recibido",
+    "sent": "Enviado",
+    "draft": "Borrador",
+    "noText": "Sin texto"
   }
 }

@@ -1248,5 +1248,14 @@
       "cancelled": "Cancelled",
       "failed": "Failed"
     }
+  },
+  "conversation": {
+    "label": "Messages in {{subject}}",
+    "show": "Show the messages in {{subject}}",
+    "hide": "Hide the messages in {{subject}}",
+    "received": "Received",
+    "sent": "Sent",
+    "draft": "Draft",
+    "noText": "No text"
   }
 }

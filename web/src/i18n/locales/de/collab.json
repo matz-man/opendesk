@@ -1144,5 +1144,14 @@
   },
   "section": {
     "hide": "Bereich ausblenden"
+  },
+  "conversation": {
+    "label": "Nachrichten in {{subject}}",
+    "show": "Nachrichten in {{subject}} anzeigen",
+    "hide": "Nachrichten in {{subject}} ausblenden",
+    "received": "Erhalten",
+    "sent": "Gesendet",
+    "draft": "Entwurf",
+    "noText": "Kein Text"
   }
 }

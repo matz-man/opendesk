@@ -87,6 +87,7 @@ import { useHeldSends, useUndoneSends } from "./outbox";
 import { PersonPanel } from "./PersonPanel";
 import { useMemberPictures } from "@/lib/collab/pictures";
 import { AssignPicker, LabelsPicker, MovePicker, type MoveTarget } from "./pickers";
+import { create } from "zustand";
 import { ShareDialog } from "./ShareDialog";
 import { SnoozeUnavailable } from "./SnoozeUnavailable";
 import { SnoozeMenu } from "@/components/tickets/detail/SnoozeMenu";
@@ -189,6 +190,19 @@ function folderPills(detail: MailThreadDetail, folders: MailFolder[] | undefined
     .map((id) => folders.find((f) => f.id === id))
     .filter((f): f is MailFolder => !!f && !skip.has(f.role ?? ""))
     .map((f) => ({ id: f.id, name: f.role ? box(f.role) : f.name, color: f.color }));
+}
+
+/** A message asked for from outside the conversation (a line under its row in the list), and when. */
+const usePointedMessage = create<{ id: string | null; at: number }>(() => ({ id: null, at: 0 }));
+/** How long an ask waits for its conversation to load before it lapses. */
+const POINT_WAIT = 8000;
+
+/** Opens a message of the conversation being opened and brings it into view. */
+export function showInThread(messageId: string) {
+  const at = Date.now();
+  usePointedMessage.setState({ id: messageId, at });
+  // Never shown (the conversation did not open): the ask lapses rather than wait for a later visit.
+  setTimeout(() => usePointedMessage.getState().at === at && usePointedMessage.setState({ id: null }), POINT_WAIT);
 }
 
 export const ThreadView = forwardRef<ThreadViewHandle, ThreadViewProps>(function ThreadView({ threadId, onClose, listOpen, onToggleList, onPrev, onNext, position, onAction, markReadOnOpen, intent, openDraft, onOpenThread, onShowPerson }, ref) {
@@ -413,6 +427,27 @@ export const ThreadView = forwardRef<ThreadViewHandle, ThreadViewProps>(function
     const id = setTimeout(() => setFlash(false), 900);
     return () => clearTimeout(id);
   }, [flash]);
+
+  // A message asked for from the list opens (older ones unfold) and scrolls to the top of the view.
+  const pointed = usePointedMessage();
+  useEffect(() => {
+    if (!pointed.id || !detail) return;
+    if (Date.now() - pointed.at > POINT_WAIT) return void usePointedMessage.setState({ id: null });
+    const m = detail.messages.find((x) => x.id === pointed.id);
+    // Another conversation is still on screen: wait for this one.
+    if (!m) return;
+    usePointedMessage.setState({ id: null });
+    if (!m.draft) {
+      if (messages[messages.length - 1]?.id === m.id) setFoldedLast(null);
+      else {
+        setExpanded((s) => (s.has(m.id) ? s : new Set(s).add(m.id)));
+        setShowOlder(true);
+      }
+    }
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => scroller.current?.querySelector<HTMLElement>(`[data-message-id="${m.id}"]`)?.scrollIntoView({ block: "start", behavior })),
+    );
+  }, [pointed, detail, messages, behavior]);
 
   // Opened from the Drafts box: its newest draft continues in the composer.
   const draftOpened = useRef(false);
