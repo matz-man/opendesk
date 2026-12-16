@@ -194,6 +194,8 @@ export default function InboxPage() {
 
   const wide = useMedia("(min-width: 1280px)");
   const phone = useMedia("(max-width: 767px)");
+  // The list sits beside an open ticket from lg up; below that the ticket takes the screen.
+  const lgUp = useMedia("(min-width: 1024px)");
   const [layout, setLayout] = useInboxLayout();
   const previewing = !openId && wide && layout === "split" && tickets.length > 0;
   const split = !!openId || previewing;
@@ -740,6 +742,7 @@ export default function InboxPage() {
               onNext={idx >= 0 && idx < tickets.length - 1 ? () => open(tickets[idx + 1]) : undefined}
               position={idx >= 0 ? { index: idx + 1, total: count ?? tickets.length } : undefined}
               onSent={canEdit ? onSent : undefined}
+              picked={openLine && idx >= 0 && openLine.ticketId === tickets[idx].id && lgUp && expanded.has(openLine.ticketId) ? openLine.key : null}
             />
           </Suspense>
         </section>

@@ -32,6 +32,7 @@ export const shots = [
     highlight: [
       { target: (p) => p.getByRole('button', { name: /Hide the messages/ }).locator('svg'), label: 1, inset: 4 },
       { target: (p) => p.getByRole('group', { name: /Messages in ticket/ }), label: 2, badge: 'tr', inset: -2 },
+      { target: (p) => p.getByRole('button', { name: 'Show the whole conversation' }), label: 3, inset: 2 },
     ],
   },
   {

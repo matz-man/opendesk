@@ -91,6 +91,8 @@
     "deleteBody": "工单及其会话会从工作区内所有人的界面中删除。",
     "hideDetails": "隐藏详情",
     "showDetails": "显示详情",
+    "wholeConversation": "显示整个会话",
+    "others_other": "此工单中还有 {{count}} 条消息",
     "notFound": "这个工单不存在",
     "notFoundHint": "它可能已被删除或合并。",
     "loadError": "无法加载这个工单",
