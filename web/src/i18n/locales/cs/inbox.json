@@ -1367,5 +1367,15 @@
       "asked": "vyžaduje schválení, čeká na kolegu",
       "refused": "neprovedeno"
     }
+  },
+  "conversation": {
+    "label": "Odpovědi v tiketu {{number}}",
+    "show": "Zobrazit odpovědi v tiketu {{number}}",
+    "hide": "Skrýt odpovědi v tiketu {{number}}",
+    "inbound": "Přijato",
+    "outbound": "Odesláno",
+    "draft": "Koncept",
+    "files": "S přílohami",
+    "noText": "Bez textu"
   }
 }

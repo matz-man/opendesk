@@ -554,15 +554,22 @@ export function Timeline({
   const stick = useRef<Stick | null>(null);
   const reduced = useReducedMotion();
   const pointed = usePointedAt();
+  const count = items.length;
+  // A message picked in the list may belong to a ticket that is only opening: its timeline
+  // looks for it once its messages are in, and lets an ask that found nothing lapse.
+  const shown = useRef(0);
   useEffect(() => {
-    if (!pointed.id) return;
+    if (!pointed.id || shown.current === pointed.at || Date.now() - pointed.at > 8000) return;
+    const el = scroller.current?.querySelector(`[id="m-${pointed.id}"]`);
+    if (!el) return;
+    shown.current = pointed.at;
     // A message further up was asked for: the timeline no longer holds the latest one.
     stick.current?.release();
-    scroller.current?.querySelector(`[id="m-${pointed.id}"]`)?.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
-    const id = setTimeout(() => usePointedAt.setState({ id: null }), 1400);
-    return () => clearTimeout(id);
-  }, [pointed, reduced]);
-  const count = items.length;
+    el.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
+    // The ring fades on its own; a newer ask keeps its own.
+    const at = pointed.at;
+    setTimeout(() => usePointedAt.getState().at === at && usePointedAt.setState({ id: null }), 1400);
+  }, [pointed, reduced, count, loading]);
   // Items present when the conversation first showed stay still; later ones rise in.
   const seen = useRef<Set<string> | null>(null);
   const sentBodies = useRef(new Set<string>());

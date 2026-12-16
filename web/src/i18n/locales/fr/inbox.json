@@ -1315,5 +1315,15 @@
       "asked": "demande d’abord, laissé à un coéquipier",
       "refused": "non fait"
     }
+  },
+  "conversation": {
+    "label": "Réponses du ticket {{number}}",
+    "show": "Afficher les réponses du ticket {{number}}",
+    "hide": "Masquer les réponses du ticket {{number}}",
+    "inbound": "Reçu",
+    "outbound": "Envoyé",
+    "draft": "Brouillon",
+    "files": "Avec pièces jointes",
+    "noText": "Aucun texte"
   }
 }

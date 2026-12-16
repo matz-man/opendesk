@@ -1327,5 +1327,15 @@
       "asked": "fragt zuerst, einem Teammitglied überlassen",
       "refused": "nicht ausgeführt"
     }
+  },
+  "conversation": {
+    "label": "Antworten in Ticket {{number}}",
+    "show": "Antworten in Ticket {{number}} aufklappen",
+    "hide": "Antworten in Ticket {{number}} zuklappen",
+    "inbound": "Eingang",
+    "outbound": "Gesendet",
+    "draft": "Entwurf",
+    "files": "Mit Anhängen",
+    "noText": "Kein Text"
   }
 }

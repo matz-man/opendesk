@@ -5,7 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { AlarmClock, CircleCheck, CircleDashed, Clock, Inbox, Layers, ShieldAlert, User, Users } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { Team, Ticket, TicketStatus } from "@/lib/api/types";
+import type { Message, Team, Ticket, TicketDraft, TicketStatus } from "@/lib/api/types";
 import { useInboxLayout } from "@/lib/inboxLayout";
 import { folderById, listQuery, teamQuery, type FolderId, type InboxSearch } from "@/lib/folders";
 import { q, qk } from "@/lib/queries";
@@ -27,6 +27,8 @@ import { TicketRow, type QuickAction } from "@/components/tickets/TicketRow";
 import { BulkBar } from "@/components/tickets/BulkBar";
 import { ListToolbar } from "@/components/tickets/ListToolbar";
 import { TicketPreview } from "@/components/tickets/TicketPreview";
+import { ConversationRows, conversationEntries, expandable, stepFocus, type ConversationEntry } from "@/components/tickets/ConversationRows";
+import { showInTimeline } from "@/components/tickets/detail/Timeline";
 import { SummaryStrip, loadedCounts, stripCounts } from "@/components/tickets/SummaryStrip";
 import { WaitingBanner, chatWait, useAgentOn } from "@/components/tickets/waiting";
 import { useUpdateTicket } from "@/components/tickets/useTicketActions";
@@ -79,8 +81,11 @@ function FocusGlide({ listRef, id, active, rows }: { listRef: React.RefObject<HT
     if (!list || !id) return setBox(null);
     let raf = 0;
     const measure = () => {
-      const el = list.querySelector<HTMLElement>(`[data-ticket-id="${id}"]`);
-      setBox(el ? { y: el.offsetTop, h: el.offsetHeight } : null);
+      const el = list.querySelector<HTMLElement>(`[data-row-key="${id}"]`);
+      // A reply line sits inside its ticket's group: add up its offsets to the list's.
+      let y = 0;
+      for (let n: HTMLElement | null = el; n && n !== list; n = n.offsetParent as HTMLElement | null) y += n.offsetTop;
+      setBox(el ? { y, h: el.offsetHeight } : null);
     };
     measure();
     // Rows animate their height in and out; follow them until they settle.
@@ -202,6 +207,12 @@ export default function InboxPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [allMatching, setAllMatching] = useState(false);
   const [focusIdx, setFocusIdx] = useState(0);
+  // Tickets whose replies show under their row (Outlook's conversations), the reply line the
+  // keyboard is on, and the one whose message is open beside the list. A line counts only while
+  // its ticket is the focused or open one.
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [focusLine, setFocusLine] = useState<{ ticketId: string; key: string } | null>(null);
+  const [openLine, setOpenLine] = useState<{ ticketId: string; key: string } | null>(null);
   const lastToggled = useRef<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -211,6 +222,8 @@ export default function InboxPage() {
     setSelected(new Set());
     setAllMatching(false);
     setFocusIdx(0);
+    setExpanded(new Set());
+    setFocusLine(null);
   }, [params.folder, params.viewId, params.teamId, tab]);
 
   useEffect(() => {
@@ -238,10 +251,13 @@ export default function InboxPage() {
     if (i >= 0) setFocusIdx(i);
   }, [openId, tickets]);
 
+  const focusedLine = focusLine && focusLine.ticketId === tickets[focusIdx]?.id && expanded.has(focusLine.ticketId) ? focusLine.key : null;
+  const focusKey = tickets[focusIdx] ? (focusedLine ? `${tickets[focusIdx].id}:${focusedLine}` : tickets[focusIdx].id) : undefined;
   useEffect(() => {
-    const el = listRef.current?.querySelector<HTMLElement>(`[data-ticket-id="${tickets[focusIdx]?.id}"]`);
+    if (!focusKey) return;
+    const el = listRef.current?.querySelector<HTMLElement>(`[data-row-key="${focusKey}"]`);
     el?.scrollIntoView({ block: "nearest" });
-  }, [focusIdx, tickets]);
+  }, [focusKey, tickets]);
 
   // Teammates' presence on the visible rows.
   useEffect(() => {
@@ -266,6 +282,43 @@ export default function InboxPage() {
   const toHref = useHref();
   const rowHrefs = useMemo(() => new Map(tickets.map((t) => [t.id, toHref(dest(t.id, search))])), [tickets, toHref, dest, search]);
   const open = useCallback((t: Ticket | undefined) => t && go(t.id, true), [go]);
+  // A row's click opens the ticket itself, not one of its lines.
+  const openRow = useCallback(
+    (t: Ticket) => {
+      setFocusLine(null);
+      setOpenLine(null);
+      open(t);
+    },
+    [open],
+  );
+  // A reply line opens its ticket and brings the message into view there.
+  const openEntry = useCallback(
+    (t: Ticket, e: ConversationEntry) => {
+      const i = tickets.findIndex((x) => x.id === t.id);
+      if (i >= 0) setFocusIdx(i);
+      setFocusLine({ ticketId: t.id, key: e.key });
+      setOpenLine({ ticketId: t.id, key: e.key });
+      if (t.id !== openId && String(t.number) !== openId) open(t);
+      if (e.messageId) showInTimeline(e.messageId);
+    },
+    [tickets, open, openId],
+  );
+  const toggleExpanded = useCallback((t: Ticket, to?: boolean) => {
+    setExpanded((s) => {
+      const on = to ?? !s.has(t.id);
+      if (on === s.has(t.id)) return s;
+      const next = new Set(s);
+      if (on) next.add(t.id);
+      else next.delete(t.id);
+      return next;
+    });
+    if (to !== true) setFocusLine((f) => (f?.ticketId === t.id ? null : f));
+  }, []);
+  // The lines of an expanded ticket, as its ConversationRows shows them (from the same cache).
+  const linesOf = (t: Ticket | undefined) =>
+    t && expanded.has(t.id)
+      ? conversationEntries(qc.getQueryData<Message[]>(q.messages(t.id).queryKey), qc.getQueryData<TicketDraft | null>(q.ticketDraft(t.id).queryKey))
+      : [];
   const close = useCallback(() => go(undefined, true), [go]);
 
   // After a send that takes the open ticket out of this list (Send and solve, or a status the
@@ -357,11 +410,21 @@ export default function InboxPage() {
     [tickets, allMatching],
   );
 
+  // j/k and the arrows walk the rows and, under an expanded ticket, its lines.
   const move = (d: 1 | -1) => {
-    const i = Math.max(0, Math.min(tickets.length - 1, focusIdx + d));
+    const from = { idx: focusIdx, line: focusedLine };
+    const to = stepFocus(from, d, tickets.length, (i) => linesOf(tickets[i]));
+    if (d === 1 && to.idx >= tickets.length - 5 && list.hasNextPage && !list.isFetchingNextPage) void list.fetchNextPage();
+    if (to === from) return;
+    const i = to.idx;
+    const t = tickets[i];
+    const e = to.line ? linesOf(t).find((x) => x.key === to.line) : undefined;
     setFocusIdx(i);
-    if (openId) open(tickets[i]);
-    if (d === 1 && i >= tickets.length - 5 && list.hasNextPage && !list.isFetchingNextPage) void list.fetchNextPage();
+    setFocusLine(e ? { ticketId: t.id, key: e.key } : null);
+    if (openId) {
+      if (e) openEntry(t, e);
+      else openRow(t);
+    }
   };
 
   // Solve the focused ticket from the list; the row leaves and the focus stays put.
@@ -416,6 +479,13 @@ export default function InboxPage() {
       action: { label: tr("toast.undo"), onClick: () => update.mutate({ id: t.id, patch: { spam: !to } }) },
     });
   };
+  const openFocused = () => {
+    const t = tickets[focusIdx];
+    if (!t) return;
+    const e = focusedLine ? linesOf(t).find((x) => x.key === focusedLine) : undefined;
+    if (e) openEntry(t, e);
+    else openRow(t);
+  };
   const replyFocused = () => {
     const t = tickets[focusIdx];
     if (!t || !canEdit) return;
@@ -426,7 +496,7 @@ export default function InboxPage() {
   useShortcuts({
     "tickets.next": () => move(1),
     "tickets.previous": () => move(-1),
-    "tickets.open": () => open(tickets[focusIdx]),
+    "tickets.open": () => openFocused(),
     "tickets.select": () => tickets[focusIdx] && toggle(tickets[focusIdx], false),
     // With a ticket open, the arrows and Enter are the ticket's: they scroll it and press its buttons.
     ...(openId
@@ -434,7 +504,15 @@ export default function InboxPage() {
       : {
           "tickets.down": () => move(1),
           "tickets.up": () => move(-1),
-          "tickets.enter": () => open(tickets[focusIdx]),
+          "tickets.enter": () => openFocused(),
+          "tickets.expand": () => {
+            const t = tickets[focusIdx];
+            if (t && expandable(t)) toggleExpanded(t, true);
+          },
+          "tickets.collapse": () => {
+            const t = tickets[focusIdx];
+            if (t) toggleExpanded(t, false);
+          },
           "tickets.solve": solveFocused,
           "tickets.reply": replyFocused,
           "tickets.assign": () => tickets[focusIdx] && !tickets[focusIdx].assignee && quick(tickets[focusIdx], "assign"),
@@ -493,6 +571,9 @@ export default function InboxPage() {
   const selecting = selected.size > 0 || allMatching;
   const idx = tickets.findIndex((t) => t.id === openId || String(t.number) === openId);
   const focusedTicket = tickets[focusIdx];
+  // The glide measures again when rows come and go or a ticket's lines fold in or out.
+  const glideRows = useMemo(() => [tickets, expanded], [tickets, expanded]);
+  const activeLine = focusedTicket && openLine?.ticketId === focusedTicket.id ? openLine.key : null;
   // The strip counts the whole list (GET /v1/tickets/summary), whatever its order. A search
   // is not counted by the server, so it is not asked.
   const summaryQuery = useMemo(() => ({ ...query, sort: undefined, order: undefined }), [query]);
@@ -559,9 +640,14 @@ export default function InboxPage() {
             <InboxEmpty folder={fid} counts={counts} search={search} onSearch={setSearch} viewId={params.viewId} teamName={teamId ? title : undefined} tab={tab} />
           ) : (
             <div ref={rowsRef} className="relative shrink-0">
-              <FocusGlide listRef={rowsRef} rows={tickets} id={focusedTicket?.id} active={!!focusedTicket && (focusedTicket.id === openId || String(focusedTicket.number) === openId)} />
+              <FocusGlide
+                listRef={rowsRef}
+                rows={glideRows}
+                id={focusKey}
+                active={!!focusedTicket && (focusedTicket.id === openId || String(focusedTicket.number) === openId) && (!focusedLine || focusedLine === activeLine)}
+              />
               <AnimatePresence initial={false} key={listKey}>
-                {tickets.map((t, i) => (
+                {tickets.flatMap((t, i) => [
                   <TicketRow
                     key={t.id}
                     ticket={t}
@@ -573,12 +659,25 @@ export default function InboxPage() {
                     hideAssignee={fid === "mine"}
                     fresh={Date.parse(t.last_message_at) > shownAt}
                     href={rowHrefs.get(t.id) ?? ""}
-                    onOpen={open}
+                    onOpen={openRow}
                     onToggle={toggle}
                     onHover={prefetch}
                     onQuick={canEdit ? quick : undefined}
-                  />
-                ))}
+                    expanded={expandable(t) ? expanded.has(t.id) : undefined}
+                    onExpand={toggleExpanded}
+                  />,
+                  expandable(t) && expanded.has(t.id) && (
+                    <ConversationRows
+                      key={`${t.id}:conversation`}
+                      ticket={t}
+                      compact={compact}
+                      activeKey={openLine?.ticketId === t.id && (t.id === openId || String(t.number) === openId) ? openLine.key : null}
+                      focusedKey={i === focusIdx ? focusedLine : null}
+                      href={rowHrefs.get(t.id) ?? ""}
+                      onOpen={openEntry}
+                    />
+                  ),
+                ])}
               </AnimatePresence>
             </div>
           )}

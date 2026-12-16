@@ -1241,5 +1241,15 @@
       "asked": "需先确认，留给同事",
       "refused": "未执行"
     }
+  },
+  "conversation": {
+    "label": "工单 {{number}} 的回复",
+    "show": "展开工单 {{number}} 的回复",
+    "hide": "收起工单 {{number}} 的回复",
+    "inbound": "收到",
+    "outbound": "已发送",
+    "draft": "草稿",
+    "files": "有附件",
+    "noText": "无文本"
   }
 }

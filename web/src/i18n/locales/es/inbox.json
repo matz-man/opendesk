@@ -1338,5 +1338,15 @@
       "asked": "pide permiso, queda para un compañero",
       "refused": "no se hizo"
     }
+  },
+  "conversation": {
+    "label": "Respuestas del ticket {{number}}",
+    "show": "Mostrar las respuestas del ticket {{number}}",
+    "hide": "Ocultar las respuestas del ticket {{number}}",
+    "inbound": "Recibido",
+    "outbound": "Enviado",
+    "draft": "Borrador",
+    "files": "Con adjuntos",
+    "noText": "Sin texto"
   }
 }
