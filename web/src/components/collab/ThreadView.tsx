@@ -313,7 +313,14 @@ export const ThreadView = forwardRef<ThreadViewHandle, ThreadViewProps>(function
   // that made it unread, so a stale copy waits for its refetch.
   const current = !!detail && !isFetching && (isFetchedAfterMount || !isStale);
   // Opened on a waiting AI draft, it stays unread until a reply is sent (GH#592).
-  const replied = useReadOnOpen({ detail, current, enabled: markReadOnOpen, onAction });
+  // A message shown alone reads as opened, but mail that arrives meanwhile is not in sight: the
+  // visit counts only what is shown, until the whole conversation is.
+  const soloId = picked && reading === "message" && detail?.messages.some((m) => m.id === picked && !m.draft) ? picked : null;
+  const readDetail = useMemo(
+    () => (detail && soloId ? { ...detail, messages: detail.messages.filter((m) => m.id === soloId || m.draft) } : detail),
+    [detail, soloId],
+  );
+  const replied = useReadOnOpen({ detail: readDetail, current, enabled: markReadOnOpen, onAction });
 
   const all = useMemo(() => detail?.messages ?? [], [detail]);
   const messages = useMemo(() => all.filter((m) => !m.draft), [all]);

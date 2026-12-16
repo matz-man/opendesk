@@ -319,7 +319,12 @@ export default function MailPage() {
   const toggleList = () => savePrefs.mutate({ ...prefs, mail_list: listOpen ? "hidden" : "beside" });
   // A message picked among the open conversation's lines shows alone or in the whole conversation
   // (SidebarPrefs.reading_view), but only while those lines are in sight beside it.
-  const toggleReading = () => savePrefs.mutate({ ...prefs, reading_view: prefs.reading_view === "message" ? "conversation" : "message" });
+  const toggleReading = () => {
+    const to = prefs.reading_view === "message" ? "conversation" : "message";
+    savePrefs.mutate({ ...prefs, reading_view: to });
+    // The whole conversation opens where the picked message is, not at its top.
+    if (to === "conversation" && openLine && openLine.threadId === openId) showInThread(openLine.key);
+  };
 
   const setQuery = (v: string) => {
     const next: MailSearch = { ...search, q: v.trim() || undefined };
