@@ -5,7 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { AlarmClock, CircleCheck, CircleDashed, Clock, Inbox, Layers, ShieldAlert, User, Users } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { Message, Team, Ticket, TicketDraft, TicketStatus } from "@/lib/api/types";
+import type { Message, ReplyDraft, Team, Ticket, TicketDraft, TicketStatus } from "@/lib/api/types";
 import { useInboxLayout } from "@/lib/inboxLayout";
 import { folderById, listQuery, teamQuery, type FolderId, type InboxSearch } from "@/lib/folders";
 import { q, qk } from "@/lib/queries";
@@ -316,8 +316,10 @@ export default function InboxPage() {
         open(t);
       }
       if (e.messageId) showInTimeline(e.messageId);
+      // My own draft: back to it in the ticket's composer, wherever the timeline is.
+      if (e.mine && canEdit) intent.reply(t.id);
     },
-    [tickets, open, openId],
+    [tickets, open, openId, canEdit],
   );
   const dropFocusLine = useCallback((t: Ticket) => setFocusLine((f) => (f?.ticketId === t.id ? null : f)), []);
   const toggleExpanded = useCallback((t: Ticket, to?: boolean) => {
@@ -334,7 +336,11 @@ export default function InboxPage() {
   // The lines of an expanded ticket, as its ConversationRows shows them (from the same cache).
   const linesOf = (t: Ticket | undefined) =>
     t && expandable(t) && expanded.has(t.id)
-      ? conversationEntries(qc.getQueryData<Message[]>(q.messages(t.id).queryKey), qc.getQueryData<TicketDraft | null>(q.ticketDraft(t.id).queryKey))
+      ? conversationEntries(
+          qc.getQueryData<Message[]>(q.messages(t.id).queryKey),
+          qc.getQueryData<TicketDraft | null>(q.ticketDraft(t.id).queryKey),
+          canEdit ? qc.getQueryData<ReplyDraft | null>(q.replyDraft(t.id).queryKey) : null,
+        )
       : [];
   const close = useCallback(() => go(undefined, true), [go]);
 

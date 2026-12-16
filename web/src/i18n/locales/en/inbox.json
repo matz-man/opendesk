@@ -1347,6 +1347,7 @@
     }
   },
   "conversation": {
+    "you": "You",
     "label": "Messages in ticket {{number}}",
     "show": "Show the messages in ticket {{number}}",
     "hide": "Hide the messages in ticket {{number}}",

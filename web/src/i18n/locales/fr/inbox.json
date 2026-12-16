@@ -1321,6 +1321,7 @@
     }
   },
   "conversation": {
+    "you": "Vous",
     "label": "Messages du ticket {{number}}",
     "show": "Afficher les messages du ticket {{number}}",
     "hide": "Masquer les messages du ticket {{number}}",

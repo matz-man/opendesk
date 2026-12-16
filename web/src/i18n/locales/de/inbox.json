@@ -1332,6 +1332,7 @@
     }
   },
   "conversation": {
+    "you": "Du",
     "label": "Nachrichten in Ticket {{number}}",
     "show": "Nachrichten in Ticket {{number}} aufklappen",
     "hide": "Nachrichten in Ticket {{number}} zuklappen",

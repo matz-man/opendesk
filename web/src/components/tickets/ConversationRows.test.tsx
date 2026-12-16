@@ -2,7 +2,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Message, Ticket, TicketDraft } from "@/lib/api/types";
+import type { Message, ReplyDraft, Ticket, TicketDraft } from "@/lib/api/types";
 import { qk } from "@/lib/queries";
 import { ticket } from "@/lib/test/fixtures";
 import { ConversationRows, conversationEntries, expandable, stepFocus, type ConversationEntry } from "./ConversationRows";
@@ -60,6 +60,24 @@ describe("conversationEntries", () => {
     const anon = msg({ author: { type: "contact", user: null, contact: null }, from_email: "who@example.test" });
     expect(conversationEntries([anon], draft({ body_text: "  " })).map((e) => e.name)).toEqual(["who@example.test"]);
     expect(conversationEntries(undefined, null)).toEqual([]);
+  });
+
+  it("lists my own unsent reply on top, as me, until it is scheduled or empty", () => {
+    const mine = (patch: Partial<ReplyDraft> = {}) =>
+      ({ ticket_id: "t1", body_html: "<p>Hi Dana,</p><p>on it</p>", attachments: [], updated_at: "2026-11-10T12:00:00Z", ...patch }) as ReplyDraft;
+    const latest = msg();
+    const out = conversationEntries([latest], draft(), mine());
+    expect(out.map((e) => [e.key, e.kind, !!e.mine])).toEqual([
+      ["mine", "draft", true],
+      ["draft", "draft", false],
+      [latest.id, "inbound", false],
+    ]);
+    expect(out[0].preview).toBe("Hi Dana, on it");
+    expect(out[0].messageId).toBeNull();
+    const scheduled = mine({ schedule: { send_at: "2026-11-11T08:00:00Z", cc: [], bcc: [], status: null, mailbox_id: "mb1" } });
+    expect(conversationEntries([latest], null, scheduled).map((e) => e.key)).toEqual([latest.id]);
+    expect(conversationEntries([latest], null, mine({ body_html: "<p> </p>" })).map((e) => e.key)).toEqual([latest.id]);
+    expect(conversationEntries([latest], null, mine({ body_html: "", attachments: [{ id: "f1" } as ReplyDraft["attachments"][number]] }))[0]).toMatchObject({ key: "mine", files: true });
   });
 
   it("expands only a ticket with more than one message, a note counted", () => {

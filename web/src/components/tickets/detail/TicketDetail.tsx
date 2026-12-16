@@ -224,10 +224,13 @@ export default function TicketDetail({
   useDocumentTitle(t ? `#${t.number} ${t.subject}` : null);
   usePageCrumb(t ? `#${t.number}` : null);
 
-  // Opened with r from the list: start the reply right away.
+  // Opened with r from the list, or my draft picked under the ticket there: the reply, right away.
   useEffect(() => {
-    if (t && canEdit && intent.take(t.id, t.number)) composer.current?.focus("reply");
-  }, [t?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!t || !canEdit) return;
+    const take = () => intent.take(t.id, t.number) && composer.current?.focus("reply");
+    take();
+    return intent.subscribe(take);
+  }, [t?.id, canEdit]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Seeing the ticket reads its notifications, so they are never emailed.
   useMarkTicketNotificationsRead(realId);

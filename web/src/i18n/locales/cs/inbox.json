@@ -1374,6 +1374,7 @@
     }
   },
   "conversation": {
+    "you": "Vy",
     "label": "Zprávy v tiketu {{number}}",
     "show": "Zobrazit zprávy v tiketu {{number}}",
     "hide": "Skrýt zprávy v tiketu {{number}}",

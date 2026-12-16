@@ -1245,6 +1245,7 @@
     }
   },
   "conversation": {
+    "you": "你",
     "label": "工单 {{number}} 的消息",
     "show": "展开工单 {{number}} 的消息",
     "hide": "收起工单 {{number}} 的消息",

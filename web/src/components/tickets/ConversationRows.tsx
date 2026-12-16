@@ -3,26 +3,29 @@ import { motion, useReducedMotion } from "motion/react";
 import { Lock, Paperclip } from "lucide-react";
 import { forwardRef, memo, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import type { Message, Ticket, TicketDraft } from "@/lib/api/types";
+import type { Message, ReplyDraft, Ticket, TicketDraft } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 import { fullDate, relShort } from "@/lib/format";
 import { browserClick } from "@/lib/links";
 import { q } from "@/lib/queries";
+import { atLeast, useRole } from "@/lib/session";
 import { tone } from "@/lib/tones";
 import { Skeleton } from "@/components/ui/skeleton";
 import { rowMotion } from "./motion";
 
-/** One line under an expanded ticket: a reply in its conversation, an internal note, or its shared draft. */
+/** One line under an expanded ticket: a reply in its conversation, an internal note, my own unsent reply, or its shared draft. */
 export type ConversationEntry = {
-  /** The message's id, or "draft". */
+  /** The message's id, "mine" for my own unsent reply, or "draft" for the shared draft. */
   key: string;
   kind: "inbound" | "outbound" | "note" | "draft";
   name: string;
   preview: string;
   at: string;
   files: boolean;
-  /** The message to show in the timeline; null for the draft. */
+  /** The message to show in the timeline; null for a draft. */
   messageId: string | null;
+  /** My own reply, waiting in the ticket's composer: named as me, and picked it goes back there. */
+  mine?: boolean;
 };
 
 /**
@@ -32,6 +35,9 @@ export type ConversationEntry = {
 export const expandable = (t: Ticket) => t.message_count + (t.last_note ? 1 : 0) > 1;
 
 const oneLine = (s: string) => s.split(/\s+/).filter(Boolean).join(" ");
+// A paragraph or line break ends a word, as it reads in the composer.
+const htmlText = (html: string) =>
+  oneLine(new DOMParser().parseFromString(html.replace(/<br\s*\/?>|<\/(p|div|li|h[1-6]|blockquote)>/gi, "$& "), "text/html").body.textContent ?? "");
 
 function authorName(m: Message) {
   const a = m.author;
@@ -40,12 +46,17 @@ function authorName(m: Message) {
 }
 
 /**
- * The lines an expanded ticket shows, newest first as in a mail client's conversation: the shared
- * draft on top, then each reply and internal note. Activity (status, assignment, labels) stays in
- * the ticket. The list's keyboard walks the same order.
+ * The lines an expanded ticket shows, newest first as in a mail client's conversation: my own
+ * unsent reply and the shared draft on top, then each reply and internal note. A scheduled reply
+ * is no longer being written and is not listed. Activity (status, assignment, labels) stays in the
+ * ticket. The list's keyboard walks the same order.
  */
-export function conversationEntries(messages: Message[] | undefined, draft: TicketDraft | null | undefined): ConversationEntry[] {
+export function conversationEntries(messages: Message[] | undefined, draft: TicketDraft | null | undefined, mine?: ReplyDraft | null): ConversationEntry[] {
   const out: ConversationEntry[] = [];
+  if (mine && !mine.schedule) {
+    const text = htmlText(mine.body_html);
+    if (text || mine.attachments.length) out.push({ key: "mine", kind: "draft", name: "", preview: text, at: mine.updated_at, files: mine.attachments.length > 0, messageId: null, mine: true });
+  }
   if (draft && (draft.body_text.trim() || draft.attachments.length))
     out.push({ key: "draft", kind: "draft", name: draft.by.user?.name ?? draft.by.name, preview: oneLine(draft.body_text), at: draft.updated_at, files: draft.attachments.length > 0, messageId: null });
   // A note sent as a reply is that reply now, and a removed message is gone from the conversation.
@@ -99,7 +110,9 @@ const Rows = forwardRef<HTMLDivElement, Props>(function ConversationRows({ ticke
   const reduced = useReducedMotion();
   const messages = useQuery(q.messages(t.id));
   const draft = useQuery(q.ticketDraft(t.id));
-  const entries = conversationEntries(messages.data, draft.data);
+  const canEdit = atLeast(useRole(), "agent");
+  const mine = useQuery({ ...q.replyDraft(t.id), enabled: canEdit });
+  const entries = conversationEntries(messages.data, draft.data, canEdit ? mine.data : null);
   const lost = !!focusedKey && !messages.isPending && !entries.some((e) => e.key === focusedKey);
   useEffect(() => {
     if (lost) onLost?.(t);
@@ -115,7 +128,7 @@ const Rows = forwardRef<HTMLDivElement, Props>(function ConversationRows({ ticke
       ) : (
         entries.map((e) => {
           const active = e.key === activeKey;
-          const name = e.name || tr("row.unknown");
+          const name = e.mine ? tr("conversation.you") : e.name || tr("row.unknown");
           const preview = e.preview || tr("conversation.noText");
           const chip = (
             <span className={cn("flex shrink-0 items-center gap-1 rounded-xs px-1.5 py-px text-[10.5px] font-medium", chipTone[e.kind])}>
