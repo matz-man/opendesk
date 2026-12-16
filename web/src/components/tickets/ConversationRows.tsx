@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "motion/react";
 import { Paperclip } from "lucide-react";
-import { forwardRef, memo } from "react";
+import { forwardRef, memo, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import type { Message, Ticket, TicketDraft } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
@@ -82,15 +82,21 @@ type Props = {
   focusedKey: string | null;
   href: string;
   onOpen: (t: Ticket, e: ConversationEntry) => void;
+  /** The focused line left (a draft sent or discarded, a reply removed): the focus goes back to the row. */
+  onLost?: (t: Ticket) => void;
 };
 
 /** The conversation of an expanded ticket, one line per reply, anchored under its row in the list. */
-const Rows = forwardRef<HTMLDivElement, Props>(function ConversationRows({ ticket: t, compact, activeKey, focusedKey, href, onOpen }, ref) {
+const Rows = forwardRef<HTMLDivElement, Props>(function ConversationRows({ ticket: t, compact, activeKey, focusedKey, href, onOpen, onLost }, ref) {
   const { t: tr } = useTranslation("inbox");
   const reduced = useReducedMotion();
   const messages = useQuery(q.messages(t.id));
   const draft = useQuery(q.ticketDraft(t.id));
   const entries = conversationEntries(messages.data, draft.data);
+  const lost = !!focusedKey && !messages.isPending && !entries.some((e) => e.key === focusedKey);
+  useEffect(() => {
+    if (lost) onLost?.(t);
+  }, [lost, onLost, t]);
 
   return (
     <motion.div ref={ref} role="group" aria-label={tr("conversation.label", { number: t.number })} {...rowMotion(reduced)} className="relative z-[1] shrink-0 overflow-hidden">

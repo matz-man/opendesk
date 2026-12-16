@@ -145,6 +145,30 @@ describe("ConversationRows", () => {
     expect(lines[1].getAttribute("aria-selected")).toBe("false");
   });
 
+  it("gives the focus back to the row when the focused line leaves", async () => {
+    const t = ticket({ id: "t1", number: 42, message_count: 2 });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    qc.setQueryData(qk.messages("t1"), [msg(), msg()]);
+    qc.setQueryData(qk.ticketDraft("t1"), draft());
+    const onLost = vi.fn();
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    cleanups.push(() => {
+      act(() => root.unmount());
+      host.remove();
+    });
+    const view = <QueryClientProvider client={qc}><ConversationRows ticket={t} compact={false} activeKey={null} focusedKey="draft" href="/inbox/open/t1" onOpen={vi.fn()} onLost={onLost} /></QueryClientProvider>;
+    await act(async () => root.render(view));
+    expect(onLost).not.toHaveBeenCalled();
+    // The draft was sent: it leaves, and the focus with it.
+    await act(async () => {
+      qc.setQueryData(qk.ticketDraft("t1"), null);
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(onLost).toHaveBeenCalledWith(t);
+  });
+
   it("opens the ticket at the clicked reply, and leaves a new-tab click to the browser", async () => {
     const { host, sent, onOpen } = await render();
     const first = host.querySelector<HTMLAnchorElement>("[role=option]")!;

@@ -37,7 +37,11 @@ const usePointedAt = create<{ id: string | null; at: number }>(() => ({ id: null
 
 /** Shows a message in the timeline (a side conversation in the sidebar points at its latest). */
 export function showInTimeline(messageId: string) {
-  usePointedAt.setState({ id: messageId, at: Date.now() });
+  const at = Date.now();
+  usePointedAt.setState({ id: messageId, at });
+  // An ask no timeline could answer (its ticket never opened, or its message never came) lapses,
+  // so the message does not ring when its ticket opens later.
+  setTimeout(() => usePointedAt.getState().at === at && usePointedAt.setState({ id: null }), 8000);
 }
 
 /** A user in activity data: a UserRef, or a user id (resolved through the members list). */

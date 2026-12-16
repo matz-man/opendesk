@@ -282,6 +282,17 @@ export default function InboxPage() {
   const toHref = useHref();
   const rowHrefs = useMemo(() => new Map(tickets.map((t) => [t.id, toHref(dest(t.id, search))])), [tickets, toHref, dest, search]);
   const open = useCallback((t: Ticket | undefined) => t && go(t.id, true), [go]);
+  // A ticket opened any other way than from one of its lines (the detail's arrows, the waiting
+  // banner, the next ticket after a send, the browser's back) opens on its latest message:
+  // the list drops the line it marked.
+  const lineOpening = useRef<string[] | null>(null);
+  useEffect(() => {
+    const own = !!openId && !!lineOpening.current?.includes(openId);
+    lineOpening.current = null;
+    if (own) return;
+    setOpenLine(null);
+    setFocusLine(null);
+  }, [openId]);
   // A row's click opens the ticket itself, not one of its lines.
   const openRow = useCallback(
     (t: Ticket) => {
@@ -298,11 +309,15 @@ export default function InboxPage() {
       if (i >= 0) setFocusIdx(i);
       setFocusLine({ ticketId: t.id, key: e.key });
       setOpenLine({ ticketId: t.id, key: e.key });
-      if (t.id !== openId && String(t.number) !== openId) open(t);
+      if (t.id !== openId && String(t.number) !== openId) {
+        lineOpening.current = [t.id, String(t.number)];
+        open(t);
+      }
       if (e.messageId) showInTimeline(e.messageId);
     },
     [tickets, open, openId],
   );
+  const dropFocusLine = useCallback((t: Ticket) => setFocusLine((f) => (f?.ticketId === t.id ? null : f)), []);
   const toggleExpanded = useCallback((t: Ticket, to?: boolean) => {
     setExpanded((s) => {
       const on = to ?? !s.has(t.id);
@@ -316,7 +331,7 @@ export default function InboxPage() {
   }, []);
   // The lines of an expanded ticket, as its ConversationRows shows them (from the same cache).
   const linesOf = (t: Ticket | undefined) =>
-    t && expanded.has(t.id)
+    t && expandable(t) && expanded.has(t.id)
       ? conversationEntries(qc.getQueryData<Message[]>(q.messages(t.id).queryKey), qc.getQueryData<TicketDraft | null>(q.ticketDraft(t.id).queryKey))
       : [];
   const close = useCallback(() => go(undefined, true), [go]);
@@ -675,6 +690,7 @@ export default function InboxPage() {
                       focusedKey={i === focusIdx ? focusedLine : null}
                       href={rowHrefs.get(t.id) ?? ""}
                       onOpen={openEntry}
+                      onLost={dropFocusLine}
                     />
                   ),
                 ])}
