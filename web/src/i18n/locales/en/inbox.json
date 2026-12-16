@@ -1344,11 +1344,12 @@
     }
   },
   "conversation": {
-    "label": "Replies in ticket {{number}}",
-    "show": "Show the replies in ticket {{number}}",
-    "hide": "Hide the replies in ticket {{number}}",
+    "label": "Messages in ticket {{number}}",
+    "show": "Show the messages in ticket {{number}}",
+    "hide": "Hide the messages in ticket {{number}}",
     "inbound": "Received",
     "outbound": "Sent",
+    "note": "Note",
     "draft": "Draft",
     "files": "Has attachments",
     "noText": "No text"

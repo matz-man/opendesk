@@ -1340,11 +1340,12 @@
     }
   },
   "conversation": {
-    "label": "Respuestas del ticket {{number}}",
-    "show": "Mostrar las respuestas del ticket {{number}}",
-    "hide": "Ocultar las respuestas del ticket {{number}}",
+    "label": "Mensajes del ticket {{number}}",
+    "show": "Mostrar los mensajes del ticket {{number}}",
+    "hide": "Ocultar los mensajes del ticket {{number}}",
     "inbound": "Recibido",
     "outbound": "Enviado",
+    "note": "Nota",
     "draft": "Borrador",
     "files": "Con adjuntos",
     "noText": "Sin texto"

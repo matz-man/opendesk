@@ -2,7 +2,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Message, TicketDraft } from "@/lib/api/types";
+import type { Message, Ticket, TicketDraft } from "@/lib/api/types";
 import { qk } from "@/lib/queries";
 import { ticket } from "@/lib/test/fixtures";
 import { ConversationRows, conversationEntries, expandable, stepFocus, type ConversationEntry } from "./ConversationRows";
@@ -35,22 +35,24 @@ function draft(p: Partial<TicketDraft> = {}): TicketDraft {
 }
 
 describe("conversationEntries", () => {
-  it("lists replies newest first with the shared draft on top, and leaves notes, removed and unsent ones out", () => {
+  it("lists replies and notes newest first with the shared draft on top, and leaves removed, sent-on and unsent ones out", () => {
     const first = msg();
     const answer = msg({ direction: "outbound", author: agent, attachments: [{ id: "f1" } as Message["attachments"][number]] });
     const note = msg({ kind: "note", author: agent });
     const removed = msg({ deleted_at: "2026-11-10T11:00:00Z" });
+    const sentOn = msg({ kind: "note", author: agent, sent_as_reply_id: "m-reply" });
     const sending = msg({ id: "tmp-1", direction: "outbound", author: agent });
     const latest = msg();
-    const out = conversationEntries([first, answer, note, removed, sending, latest], draft());
+    const out = conversationEntries([first, answer, note, removed, sentOn, sending, latest], draft());
     expect(out.map((e) => [e.key, e.kind, e.name])).toEqual([
       ["draft", "draft", "Maya Chen"],
       [latest.id, "inbound", "Dana Reyes"],
+      [note.id, "note", "Maya Chen"],
       [answer.id, "outbound", "Maya Chen"],
       [first.id, "inbound", "Dana Reyes"],
     ]);
     expect(out[1].preview).toBe("Hello there");
-    expect(out[2].files).toBe(true);
+    expect(out[3].files).toBe(true);
     expect(out[0].messageId).toBeNull();
   });
 
@@ -60,9 +62,11 @@ describe("conversationEntries", () => {
     expect(conversationEntries(undefined, null)).toEqual([]);
   });
 
-  it("expands only a ticket with more than one reply", () => {
-    expect(expandable(ticket({ message_count: 1 }))).toBe(false);
-    expect(expandable(ticket({ message_count: 2 }))).toBe(true);
+  it("expands only a ticket with more than one message, a note counted", () => {
+    const lastNote = { id: "n1", preview: "Checked", created_at: "2026-11-10T10:00:00Z", edited_at: null, author: { type: "user", name: "Maya Chen" } } as Ticket["last_note"];
+    expect(expandable(ticket({ message_count: 1, last_note: null }))).toBe(false);
+    expect(expandable(ticket({ message_count: 2, last_note: null }))).toBe(true);
+    expect(expandable(ticket({ message_count: 1, last_note: lastNote }))).toBe(true);
   });
 });
 

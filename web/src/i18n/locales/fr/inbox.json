@@ -1317,11 +1317,12 @@
     }
   },
   "conversation": {
-    "label": "Réponses du ticket {{number}}",
-    "show": "Afficher les réponses du ticket {{number}}",
-    "hide": "Masquer les réponses du ticket {{number}}",
+    "label": "Messages du ticket {{number}}",
+    "show": "Afficher les messages du ticket {{number}}",
+    "hide": "Masquer les messages du ticket {{number}}",
     "inbound": "Reçu",
     "outbound": "Envoyé",
+    "note": "Note",
     "draft": "Brouillon",
     "files": "Avec pièces jointes",
     "noText": "Aucun texte"

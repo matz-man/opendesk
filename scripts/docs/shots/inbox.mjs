@@ -19,19 +19,19 @@ async function draft(page) {
 
 export const shots = [
   {
-    // A ticket's replies folded out under its row, one opened at its message.
+    // A ticket's messages folded out under its row, one opened at its place.
     name: 'inbox/conversation',
     path: '/inbox/open',
     run: async (page) => {
       const row = page.locator('[data-row-key]').filter({ hasText: 'SSO login loops back to sign-in page' });
-      await row.getByRole('button', { name: /Show the replies/ }).click();
+      await row.getByRole('button', { name: /Show the messages/ }).click();
       await settle(page, 500);
-      await page.getByRole('group', { name: /Replies in ticket/ }).getByRole('option').nth(1).click();
+      await page.getByRole('group', { name: /Messages in ticket/ }).getByRole('option').nth(1).click();
       await settle(page, 1200);
     },
     highlight: [
-      { target: (p) => p.getByRole('button', { name: /Hide the replies/ }).locator('svg'), label: 1, inset: 4 },
-      { target: (p) => p.getByRole('group', { name: /Replies in ticket/ }), label: 2, badge: 'tr', inset: -2 },
+      { target: (p) => p.getByRole('button', { name: /Hide the messages/ }).locator('svg'), label: 1, inset: 4 },
+      { target: (p) => p.getByRole('group', { name: /Messages in ticket/ }), label: 2, badge: 'tr', inset: -2 },
     ],
   },
   {

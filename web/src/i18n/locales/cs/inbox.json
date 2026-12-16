@@ -1369,11 +1369,12 @@
     }
   },
   "conversation": {
-    "label": "Odpovědi v tiketu {{number}}",
-    "show": "Zobrazit odpovědi v tiketu {{number}}",
-    "hide": "Skrýt odpovědi v tiketu {{number}}",
+    "label": "Zprávy v tiketu {{number}}",
+    "show": "Zobrazit zprávy v tiketu {{number}}",
+    "hide": "Skrýt zprávy v tiketu {{number}}",
     "inbound": "Přijato",
     "outbound": "Odesláno",
+    "note": "Poznámka",
     "draft": "Koncept",
     "files": "S přílohami",
     "noText": "Bez textu"

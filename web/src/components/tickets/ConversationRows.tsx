@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "motion/react";
-import { Paperclip } from "lucide-react";
+import { Lock, Paperclip } from "lucide-react";
 import { forwardRef, memo, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import type { Message, Ticket, TicketDraft } from "@/lib/api/types";
@@ -12,11 +12,11 @@ import { tone } from "@/lib/tones";
 import { Skeleton } from "@/components/ui/skeleton";
 import { rowMotion } from "./motion";
 
-/** One line under an expanded ticket: a reply in its conversation, or its shared draft. */
+/** One line under an expanded ticket: a reply in its conversation, an internal note, or its shared draft. */
 export type ConversationEntry = {
   /** The message's id, or "draft". */
   key: string;
-  kind: "inbound" | "outbound" | "draft";
+  kind: "inbound" | "outbound" | "note" | "draft";
   name: string;
   preview: string;
   at: string;
@@ -25,29 +25,34 @@ export type ConversationEntry = {
   messageId: string | null;
 };
 
-/** A ticket's list row expands when it holds more than one reply (notes are not counted). */
-export const expandable = (t: Ticket) => t.message_count > 1;
+/**
+ * A ticket's list row expands once it holds more than one message: message_count counts the
+ * replies, and a ticket with a note says so by its last_note.
+ */
+export const expandable = (t: Ticket) => t.message_count + (t.last_note ? 1 : 0) > 1;
 
 const oneLine = (s: string) => s.split(/\s+/).filter(Boolean).join(" ");
 
 function authorName(m: Message) {
   const a = m.author;
-  if (m.direction === "inbound") return a.contact?.name || m.from_name || a.contact?.email || m.from_email;
+  if (m.direction === "inbound" && m.kind === "reply") return a.contact?.name || m.from_name || a.contact?.email || m.from_email;
   return a.bot?.name || a.user?.name || a.api_key?.name || m.from_name;
 }
 
 /**
  * The lines an expanded ticket shows, newest first as in a mail client's conversation: the shared
- * draft on top, then each reply. Notes stay in the ticket. The list's keyboard walks the same order.
+ * draft on top, then each reply and internal note. Activity (status, assignment, labels) stays in
+ * the ticket. The list's keyboard walks the same order.
  */
 export function conversationEntries(messages: Message[] | undefined, draft: TicketDraft | null | undefined): ConversationEntry[] {
   const out: ConversationEntry[] = [];
   if (draft && (draft.body_text.trim() || draft.attachments.length))
     out.push({ key: "draft", kind: "draft", name: draft.by.user?.name ?? draft.by.name, preview: oneLine(draft.body_text), at: draft.updated_at, files: draft.attachments.length > 0, messageId: null });
-  const replies = (messages ?? []).filter((m) => m.kind === "reply" && !m.deleted_at && !m.id.startsWith("tmp-"));
-  replies.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
-  for (const m of replies)
-    out.push({ key: m.id, kind: m.direction, name: authorName(m), preview: oneLine(m.body_text), at: m.created_at, files: m.attachments.length > 0, messageId: m.id });
+  // A note sent as a reply is that reply now, and a removed message is gone from the conversation.
+  const shown = (messages ?? []).filter((m) => !m.deleted_at && !m.sent_as_reply_id && !m.id.startsWith("tmp-"));
+  shown.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  for (const m of shown)
+    out.push({ key: m.id, kind: m.kind === "note" ? "note" : m.direction, name: authorName(m), preview: oneLine(m.body_text), at: m.created_at, files: m.attachments.length > 0, messageId: m.id });
   return out;
 }
 
@@ -71,7 +76,9 @@ export function stepFocus(focus: ListFocus, d: 1 | -1, count: number, linesAt: (
   return { idx, line: above.length ? above[above.length - 1].key : null };
 }
 
-const chipTone = { inbound: tone.gray.chip, outbound: tone.blue.chip, draft: tone.amber.chip } as const;
+// Notes are amber across the app (the row's note line, the timeline); a draft is orange, like a mail client's.
+const chipTone = { inbound: tone.gray.chip, outbound: tone.blue.chip, note: tone.amber.chip, draft: tone.orange.chip } as const;
+const nameTone = { inbound: "text-fg-2", outbound: "text-fg-2", note: "text-fg-2", draft: tone.orange.text } as const;
 
 type Props = {
   ticket: Ticket;
@@ -111,7 +118,10 @@ const Rows = forwardRef<HTMLDivElement, Props>(function ConversationRows({ ticke
           const name = e.name || tr("row.unknown");
           const preview = e.preview || tr("conversation.noText");
           const chip = (
-            <span className={cn("shrink-0 rounded-xs px-1.5 py-px text-[10.5px] font-medium", chipTone[e.kind])}>{tr(`conversation.${e.kind}`)}</span>
+            <span className={cn("flex shrink-0 items-center gap-1 rounded-xs px-1.5 py-px text-[10.5px] font-medium", chipTone[e.kind])}>
+              {e.kind === "note" && <Lock aria-hidden className="size-2.5" />}
+              {tr(`conversation.${e.kind}`)}
+            </span>
           );
           const date = (
             <span className={cn("mono shrink-0 whitespace-nowrap text-right tabular-nums", compact ? "text-[10.5px] text-fg-4" : "min-w-9 text-[11px] text-fg-3")} title={fullDate(e.at)}>
@@ -134,7 +144,7 @@ const Rows = forwardRef<HTMLDivElement, Props>(function ConversationRows({ ticke
               }}
               className={cn(
                 "group relative block cursor-pointer border-b border-line-soft outline-none transition-colors duration-100",
-                active ? "bg-active" : "hover:bg-sunken/70",
+                active ? "bg-active" : e.kind === "note" ? "bg-note/60 hover:bg-note" : "hover:bg-sunken/70",
               )}
             >
               {/* The thread's guide: the lines hang off the ticket above them. */}
@@ -142,7 +152,7 @@ const Rows = forwardRef<HTMLDivElement, Props>(function ConversationRows({ ticke
               {compact ? (
                 <div className="py-2 pl-[46px] pr-3">
                   <div className="flex items-center gap-1.5">
-                    <span className={cn("min-w-0 flex-1 truncate text-[12.5px]", e.kind === "draft" ? tone.amber.text : "text-fg-2")} data-ph-mask>
+                    <span className={cn("min-w-0 flex-1 truncate text-[12.5px]", nameTone[e.kind])} data-ph-mask>
                       {name}
                     </span>
                     {e.files && <Paperclip aria-label={tr("conversation.files")} className="size-3 shrink-0 text-fg-4" />}
@@ -157,7 +167,7 @@ const Rows = forwardRef<HTMLDivElement, Props>(function ConversationRows({ ticke
                 </div>
               ) : (
                 <div className="flex h-9 items-center gap-3 pl-[76px] pr-4">
-                  <span className={cn("w-[180px] shrink-0 truncate text-[12.5px]", e.kind === "draft" ? tone.amber.text : "text-fg-2")} data-ph-mask>
+                  <span className={cn("w-[180px] shrink-0 truncate text-[12.5px]", nameTone[e.kind])} data-ph-mask>
                     {name}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-[12.5px] text-fg-4" data-ph-mask>

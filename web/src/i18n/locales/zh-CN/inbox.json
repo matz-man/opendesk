@@ -1243,11 +1243,12 @@
     }
   },
   "conversation": {
-    "label": "工单 {{number}} 的回复",
-    "show": "展开工单 {{number}} 的回复",
-    "hide": "收起工单 {{number}} 的回复",
+    "label": "工单 {{number}} 的消息",
+    "show": "展开工单 {{number}} 的消息",
+    "hide": "收起工单 {{number}} 的消息",
     "inbound": "收到",
     "outbound": "已发送",
+    "note": "备注",
     "draft": "草稿",
     "files": "有附件",
     "noText": "无文本"

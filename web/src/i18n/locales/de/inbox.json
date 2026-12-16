@@ -1329,11 +1329,12 @@
     }
   },
   "conversation": {
-    "label": "Antworten in Ticket {{number}}",
-    "show": "Antworten in Ticket {{number}} aufklappen",
-    "hide": "Antworten in Ticket {{number}} zuklappen",
+    "label": "Nachrichten in Ticket {{number}}",
+    "show": "Nachrichten in Ticket {{number}} aufklappen",
+    "hide": "Nachrichten in Ticket {{number}} zuklappen",
     "inbound": "Eingang",
     "outbound": "Gesendet",
+    "note": "Notiz",
     "draft": "Entwurf",
     "files": "Mit Anhängen",
     "noText": "Kein Text"
